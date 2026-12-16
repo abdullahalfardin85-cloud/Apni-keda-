@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+html_code = """<!DOCTYPE html>
 <html lang="bn-Latn">
 <head>
 <meta charset="UTF-8">
@@ -72,6 +72,9 @@
 
   <footer id="composerBar" hidden class="shrink-0 border-t border-slate-800 bg-slate-900 pb-[env(safe-area-inset-bottom)]">
     <div class="max-w-2xl mx-auto px-3 py-2">
+      <div id="typingRow" hidden class="mb-1.5 px-1 text-xs italic text-emerald-400">
+        Ochena Manush likhche…
+      </div>
       <form id="form" class="flex items-end gap-2">
         <button id="nextBtn" type="button"
           class="h-11 shrink-0 rounded-2xl border border-red-500/40 bg-red-600/20 px-3 text-xs font-bold text-red-300 active:scale-95">
@@ -105,11 +108,12 @@ import {
   onChildAdded, onDisconnect, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
-const MAX = 300, COOLDOWN = 1200;
+const MAX = 300, COOLDOWN = 1200, TWO_MIN_MS = 120000, TYPING_IDLE_MS = 2200;
 const $ = id => document.getElementById(id);
 const app = $("app"), lobby = $("lobby"), feed = $("feed"), list = $("list"),
-      composerBar = $("composerBar"), input = $("input"), sendBtn = $("send"),
-      startBtn = $("startBtn"), cancelSearchBtn = $("cancelSearchBtn"), nextBtn = $("nextBtn");
+      composerBar = $("composerBar"), typingRow = $("typingRow"), input = $("input"),
+      sendBtn = $("send"), startBtn = $("startBtn"), cancelSearchBtn = $("cancelSearchBtn"),
+      nextBtn = $("nextBtn");
 
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(16).padStart(2, "0")).join("");
 const myId = randomId();
@@ -147,6 +151,15 @@ if (vv) {
 }
 
 let coolUntil = 0, activeRoom = null, partnerLeft = false, unsubs = [];
+let twoMinTimer = null, twoMinShown = false, typingIdleTimer = null, isTypingSent = false;
+
+function clearRoomTimers() {
+  if (twoMinTimer) { clearTimeout(twoMinTimer); twoMinTimer = null; }
+  if (typingIdleTimer) { clearTimeout(typingIdleTimer); typingIdleTimer = null; }
+  twoMinShown = false;
+  isTypingSent = false;
+  typingRow.hidden = true;
+}
 
 function clearRoomListeners() {
   unsubs.forEach(fn => { try { fn(); } catch {} });
@@ -164,13 +177,6 @@ function autoGrow() {
   input.style.height = "auto";
   input.style.height = Math.min(input.scrollHeight + 2, 128) + "px";
 }
-input.addEventListener("input", () => { autoGrow(); refreshComposer(); });
-input.addEventListener("keydown", e => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) {
-    e.preventDefault();
-    $("form").requestSubmit();
-  }
-});
 
 function appendMessage(msg) {
   const own = msg.sender === myId;
@@ -189,8 +195,11 @@ function appendMessage(msg) {
   toBottom();
 }
 
-function appendNotice(text) {
-  const note = el("div", "my-3 rounded-xl border border-red-500/30 bg-red-950/40 px-3 py-2 text-center text-xs text-red-300", text);
+function appendNotice(text, tone = "warn") {
+  const cls = tone === "vibe"
+    ? "my-3 rounded-xl border border-emerald-500/30 bg-emerald-950/35 px-3 py-2 text-center text-xs text-emerald-300"
+    : "my-3 rounded-xl border border-red-500/30 bg-red-950/40 px-3 py-2 text-center text-xs text-red-300";
+  const note = el("div", cls, text);
   list.append(note);
   toBottom();
 }
@@ -200,7 +209,8 @@ function start() {
   let online = false, count = 0;
 
   const showStatus = () => {
-    $("status").textContent = online ? `Online · ${Math.max(count, 1)}` : "Reconnecting…";
+    const safeCount = Math.max(Number(count) || 0, online ? 1 : 0);
+    $("status").textContent = online ? `Online · ${safeCount}` : "Reconnecting…";
     $("dot").className = `relative inline-flex h-2 w-2 rounded-full ${online ? "bg-emerald-400" : "bg-slate-500"}`;
     $("ping").hidden = !online;
     startBtn.disabled = !online;
@@ -216,9 +226,60 @@ function start() {
       await set(myPres, true);
     } catch {}
   });
-  onValue(ref(db, "presence"), snap => { count = snap.size; showStatus(); });
+  onValue(ref(db, "presence"), snap => {
+    const val = snap.val();
+    count = val && typeof val === "object" ? Object.keys(val).length : 0;
+    showStatus();
+  });
+
+  async function setMyTyping(state) {
+    if (!activeRoom) return;
+    const tRef = ref(db, `rooms/${activeRoom}/typing/${myId}`);
+    if (state) {
+      if (!isTypingSent) {
+        isTypingSent = true;
+        onDisconnect(tRef).remove().catch(() => {});
+      }
+      await set(tRef, true).catch(() => {});
+    } else if (isTypingSent) {
+      isTypingSent = false;
+      await remove(tRef).catch(() => {});
+    }
+  }
+
+  function scheduleTypingSignal() {
+    if (!activeRoom || partnerLeft) return;
+    if (input.value.trim().length > 0) {
+      setMyTyping(true);
+      if (typingIdleTimer) clearTimeout(typingIdleTimer);
+      typingIdleTimer = setTimeout(() => {
+        setMyTyping(false);
+      }, TYPING_IDLE_MS);
+    } else {
+      if (typingIdleTimer) { clearTimeout(typingIdleTimer); typingIdleTimer = null; }
+      setMyTyping(false);
+    }
+  }
+
+  input.addEventListener("input", () => {
+    autoGrow();
+    refreshComposer();
+    scheduleTypingSignal();
+  });
+  input.addEventListener("blur", () => {
+    if (typingIdleTimer) { clearTimeout(typingIdleTimer); typingIdleTimer = null; }
+    setMyTyping(false);
+  });
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) {
+      e.preventDefault();
+      $("form").requestSubmit();
+    }
+  });
 
   async function leaveCurrentState() {
+    await setMyTyping(false);
+    clearRoomTimers();
     clearRoomListeners();
     await remove(ref(db, `queue/${myId}`)).catch(() => {});
     await remove(ref(db, `users/${myId}`)).catch(() => {});
@@ -230,6 +291,8 @@ function start() {
   }
 
   function enterRoom(roomId) {
+    if (activeRoom === roomId && !partnerLeft && unsubs.length > 0) return;
+    clearRoomTimers();
     clearRoomListeners();
     activeRoom = roomId;
     partnerLeft = false;
@@ -245,20 +308,46 @@ function start() {
     const closedRef = ref(db, `rooms/${roomId}/closedBy`);
     onDisconnect(closedRef).set(myId);
 
+    twoMinTimer = setTimeout(() => {
+      if (activeRoom === roomId && !partnerLeft && !twoMinShown) {
+        twoMinShown = true;
+        appendNotice("uhm, kotha jomche dekha jay! Chaliye jao", "vibe");
+      }
+    }, TWO_MIN_MS);
+
     const unsubMsgs = onChildAdded(ref(db, `rooms/${roomId}/messages`), snap => {
       const m = snap.val();
       if (m && typeof m.text === "string") appendMessage(m);
     });
+
+    const unsubTyping = onValue(ref(db, `rooms/${roomId}/typing`), snap => {
+      if (partnerLeft) {
+        typingRow.hidden = true;
+        return;
+      }
+      const val = snap.val();
+      const partnerTyping = Boolean(
+        val && typeof val === "object" &&
+        Object.entries(val).some(([uid, active]) => uid !== myId && active === true)
+      );
+      typingRow.hidden = !partnerTyping;
+      if (partnerTyping) toBottom();
+    });
+
     const unsubClose = onValue(closedRef, snap => {
       const who = snap.val();
       if (who && who !== myId && !partnerLeft) {
         partnerLeft = true;
+        typingRow.hidden = true;
+        if (twoMinTimer) { clearTimeout(twoMinTimer); twoMinTimer = null; }
+        if (typingIdleTimer) { clearTimeout(typingIdleTimer); typingIdleTimer = null; }
         input.disabled = true;
         refreshComposer();
         appendNotice("Ochena Manush room chere chole geche. Notun kauke khujte 'Next ↻' chapen.");
       }
     });
-    unsubs.push(unsubMsgs, unsubClose);
+
+    unsubs.push(unsubMsgs, unsubTyping, unsubClose);
   }
 
   async function findMatch() {
@@ -274,31 +363,32 @@ function start() {
     const myUserRef = ref(db, `users/${myId}`);
     await onDisconnect(myUserRef).remove();
 
-    // Listen in case someone else pairs with us first
     const unsubMatch = onValue(myUserRef, async snap => {
       const data = snap.val();
-      if (data && data.roomId) {
+      if (data && typeof data.roomId === "string" && data.roomId.length > 0) {
         await remove(ref(db, `queue/${myId}`)).catch(() => {});
         enterRoom(data.roomId);
       }
     });
     unsubs.push(unsubMatch);
 
-    // Check waiting queue for an available stranger
-    const qSnap = await get(ref(db, "queue"));
-    let matchedPartner = null;
-    if (qSnap.exists()) {
-      qSnap.forEach(child => {
-        if (!matchedPartner && child.key !== myId) matchedPartner = child.key;
-      });
-    }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const qSnap = await get(ref(db, "queue"));
+      let matchedPartner = null;
+      if (qSnap.exists()) {
+        qSnap.forEach(child => {
+          if (!matchedPartner && child.key !== myId && child.val() === true) {
+            matchedPartner = child.key;
+          }
+        });
+      }
 
-    if (matchedPartner) {
-      // Atomically claim the waiting partner so 3 people never enter the same 2-person room
+      if (!matchedPartner) break;
+
       const partnerQueueRef = ref(db, `queue/${matchedPartner}`);
       const tx = await runTransaction(partnerQueueRef, current => {
-        if (current === true) return null; // remove from queue
-        return; // abort if someone else already claimed them
+        if (current === true) return null;
+        return;
       });
 
       if (tx.committed) {
@@ -310,7 +400,6 @@ function start() {
       }
     }
 
-    // Nobody waiting (or claimed right before us) -> join the queue
     const myQueueRef = ref(db, `queue/${myId}`);
     await onDisconnect(myQueueRef).remove();
     await set(myQueueRef, true);
@@ -327,11 +416,14 @@ function start() {
     $("lobbySub").textContent = "System randomly ekjon online manush khuje private room banabe.";
   });
 
-  $("form").addEventListener("submit", e => {
+  $("form").addEventListener("submit", async e => {
     e.preventDefault();
     const text = input.value.trim().slice(0, MAX);
     if (!text || !activeRoom || partnerLeft || Date.now() < coolUntil) return;
     if (!online) return toast("Net nai. Connect hoile abar pathan.");
+
+    if (typingIdleTimer) { clearTimeout(typingIdleTimer); typingIdleTimer = null; }
+    await setMyTyping(false);
 
     const msgRef = push(ref(db, `rooms/${activeRoom}/messages`));
     set(msgRef, { text, sender: myId, ts: serverTimestamp() }).catch(() => {
@@ -358,3 +450,10 @@ catch (err) {
 </script>
 </body>
 </html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html_code.strip() + "\n")
+
+print("Generated index.html with typing indicator and 2-minute prompt.")
+
