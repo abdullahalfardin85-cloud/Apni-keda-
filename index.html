@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0f172a">
-<title>Apne Keda? — Anonymous Adda</title>
+<title>Apne Keda? — 1-on-1 Random Adda</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0f172a; }
@@ -12,9 +12,6 @@
   #feed { overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; }
   .rickshaw { height: 6px; background: repeating-linear-gradient(135deg, #10b981 0 10px, #fbbf24 10px 13px, #dc2626 13px 23px, #fbbf24 23px 26px); }
   .msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-  .flash > .bubble { animation: flash 1.2s ease; }
-  @keyframes flash { 30% { box-shadow: 0 0 0 3px #fbbf24; } }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -26,7 +23,7 @@
     <div class="max-w-2xl mx-auto flex items-center justify-between gap-3 px-4 py-3">
       <div class="min-w-0">
         <h1 class="text-xl font-extrabold tracking-tight">Apne <span class="text-emerald-400">Keda</span><span class="text-red-500">?</span></h1>
-        <p class="text-xs text-slate-400 truncate">Nam nai, porichoy nai — shudhu adda!</p>
+        <p class="text-xs text-slate-400 truncate">Random 1-on-1 private adda</p>
       </div>
       <div class="shrink-0 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs">
         <span class="relative flex h-2 w-2">
@@ -39,32 +36,48 @@
     <div class="rickshaw"></div>
   </header>
 
-  <main class="relative flex-1 min-h-0">
-    <div id="feed" class="h-full">
+  <main class="relative flex-1 min-h-0 flex flex-col">
+    <!-- Lobby / Matchmaking Screen -->
+    <div id="lobby" class="flex-1 flex flex-col items-center justify-center px-6 text-center">
+      <div class="mb-4 grid h-16 w-16 place-items-center rounded-2xl border border-slate-700 bg-slate-800/80 text-emerald-400 shadow-lg">
+        <svg viewBox="0 0 24 24" class="h-9 w-9" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M3 7c3-1.5 6-2 9-2s6 .5 9 2c0 7-3 11-5.5 11-1.7 0-2.3-2-3.5-2s-1.8 2-3.5 2C6 18 3 14 3 7Zm3.5 3.5c.8 1.8 3.2 1.8 4 0-1.2-1-2.8-1-4 0Zm7 0c.8 1.8 3.2 1.8 4 0-1.2-1-2.8-1-4 0Z"/>
+        </svg>
+      </div>
+      <h2 id="lobbyTitle" class="text-lg font-bold text-slate-100">Ochena Manusher sathe adda den</h2>
+      <p id="lobbySub" class="mt-1 max-w-xs text-sm text-slate-400">System randomly ekjon online manush khuje private room banabe.</p>
+      <button id="startBtn" type="button" disabled
+        class="mt-6 rounded-2xl bg-emerald-500 px-6 py-3 text-base font-bold text-slate-950 shadow-lg active:scale-95 disabled:opacity-40">
+        Find Ochena Manush
+      </button>
+      <button id="cancelSearchBtn" type="button" hidden
+        class="mt-4 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm text-slate-300">
+        Cancel
+      </button>
+    </div>
+
+    <!-- Private Chat Room -->
+    <div id="feed" class="h-full" hidden>
       <div class="max-w-2xl mx-auto px-3 py-4">
-        <p id="empty" class="py-16 text-center text-sm text-slate-500">Adda loading…</p>
+        <div id="sysBanner" class="mb-4 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2 text-center text-xs text-slate-400">
+          Private room connected! Apni ekjon <span class="font-semibold text-emerald-400">Ochena Manush</span>-er sathe kotha bolchen.
+        </div>
         <div id="list" class="flex flex-col"></div>
       </div>
     </div>
-    <button id="jump" type="button" hidden
-      class="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-red-600 px-4 py-2 text-sm font-semibold shadow-lg">
-      New messages ↓
-    </button>
+
     <div id="toast" role="alert" hidden
       class="absolute top-3 left-1/2 -translate-x-1/2 w-max max-w-[90%] rounded-xl bg-red-600 px-4 py-2 text-sm shadow-lg"></div>
   </main>
 
-  <footer class="shrink-0 border-t border-slate-800 bg-slate-900 pb-[env(safe-area-inset-bottom)]">
+  <footer id="composerBar" hidden class="shrink-0 border-t border-slate-800 bg-slate-900 pb-[env(safe-area-inset-bottom)]">
     <div class="max-w-2xl mx-auto px-3 py-2">
-      <div id="replyBar" hidden class="mb-2 flex items-start gap-2 rounded-lg border-l-4 border-red-500 bg-slate-800 px-3 py-2">
-        <div class="min-w-0 flex-1">
-          <p class="text-xs font-semibold text-red-400">Reply korchen</p>
-          <p id="replyText" class="clamp2 text-sm text-slate-300"></p>
-        </div>
-        <button id="cancelReply" type="button" aria-label="Cancel reply" class="px-2 text-lg text-slate-400">✕</button>
-      </div>
       <form id="form" class="flex items-end gap-2">
-        <textarea id="input" rows="1" maxlength="300" disabled placeholder="Kotha kon, keu janbo na…" aria-label="Message"
+        <button id="nextBtn" type="button"
+          class="h-11 shrink-0 rounded-2xl border border-red-500/40 bg-red-600/20 px-3 text-xs font-bold text-red-300 active:scale-95">
+          Next ↻
+        </button>
+        <textarea id="input" rows="1" maxlength="300" placeholder="Kotha kon, keu janbo na…" aria-label="Message"
           class="flex-1 min-w-0 resize-none rounded-2xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-base leading-6 outline-none focus:border-emerald-500 placeholder:text-slate-500"></textarea>
         <button id="send" type="submit" disabled
           class="h-11 w-16 shrink-0 rounded-2xl bg-emerald-500 font-bold text-slate-950 disabled:opacity-40">Send</button>
@@ -88,53 +101,28 @@ const firebaseConfig = {
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {
-  getDatabase, ref, push, set, remove, query, limitToLast, onValue,
-  onChildAdded, onChildChanged, onChildRemoved, onDisconnect, serverTimestamp
+  getDatabase, ref, push, set, get, remove, onValue,
+  onChildAdded, onDisconnect, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
-const NAME = "Ochena Manush";
-const MAX = 300, COOLDOWN = 2000, LIMIT = 60;
-const REACTIONS = { heart: "❤️", laugh: "😂", fire: "🔥", eyes: "👀", salute: "🫡" };
-
+const MAX = 300, COOLDOWN = 1200;
 const $ = id => document.getElementById(id);
-const app = $("app"), feed = $("feed"), list = $("list"), empty = $("empty"),
-      input = $("input"), sendBtn = $("send"), jump = $("jump");
+const app = $("app"), lobby = $("lobby"), feed = $("feed"), list = $("list"),
+      composerBar = $("composerBar"), input = $("input"), sendBtn = $("send"),
+      startBtn = $("startBtn"), cancelSearchBtn = $("cancelSearchBtn"), nextBtn = $("nextBtn");
 
-// ---------- session identity (stays in this tab only) ----------
-const store = {
-  get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { sessionStorage.setItem(k, v); } catch {} }
-};
-const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
+const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(16).padStart(2, "0")).join("");
+const myId = randomId();
 
-let tokens = {};
-try { tokens = JSON.parse(store.get("ak_react")) || {}; } catch {}
-function tokenFor(msgId) {
-  if (!tokens[msgId]) { tokens[msgId] = randomId(); store.set("ak_react", JSON.stringify(tokens)); }
-  return tokens[msgId];
-}
-let savedMine = [];
-try { savedMine = JSON.parse(store.get("ak_mine")) || []; } catch {}
-const mine = new Set(savedMine);
-const saveMine = () => store.set("ak_mine", JSON.stringify([...mine].slice(-200)));
-
-// ---------- UI helpers ----------
 function el(tag, cls, text) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
   if (text !== undefined) n.textContent = text;
   return n;
 }
-function button(cls, text, label, onClick) {
-  const b = el("button", cls, text);
-  b.type = "button";
-  b.setAttribute("aria-label", label);
-  b.addEventListener("click", onClick);
-  return b;
-}
 function maskIcon() {
   const wrap = el("span", "grid h-7 w-7 shrink-0 place-items-center rounded-full border border-slate-700 bg-slate-800 text-emerald-400");
-  wrap.innerHTML = '<svg viewBox="0 0 24 24" class="h-5 w-5" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 7c3-1.5 6-2 9-2s6 .5 9 2c0 7-3 11-5.5 11-1.7 0-2.300-2-3.500-2s-1.800 2-3.500 2C6 18 3 14 3 7Zm3.500 3.500c.8 1.8 3.2 1.8 4 0-1.2-1-2.8-1-4 0Zm7 0c.8 1.8 3.2 1.8 4 0-1.2-1-2.8-1-4 0Z"/></svg>';
+  wrap.innerHTML = '<svg viewBox="0 0 24 24" class="h-5 w-5" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 7c3-1.5 6-2 9-2s6 .5 9 2c0 7-3 11-5.5 11-1.7 0-2.3-2-3.5-2s-1.8 2-3.5 2C6 18 3 14 3 7Zm3.5 3.5c.8 1.8 3.2 1.8 4 0-1.2-1-2.8-1-4 0Zm7 0c.8 1.8 3.2 1.8 4 0-1.2-1-2.8-1-4 0Z"/></svg>';
   return wrap;
 }
 let toastTimer;
@@ -144,14 +132,7 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $("toast").hidden = true, 3500);
 }
-
-// ---------- scrolling ----------
-let stick = true;
-const nearBottom = () => feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
-function toBottom() { feed.scrollTop = feed.scrollHeight; stick = true; jump.hidden = true; }
-feed.addEventListener("scroll", () => { stick = nearBottom(); if (stick) jump.hidden = true; }, { passive: true });
-jump.addEventListener("click", toBottom);
-new ResizeObserver(() => { if (stick) toBottom(); }).observe(feed);
+function toBottom() { feed.scrollTop = feed.scrollHeight; }
 
 const vv = window.visualViewport;
 if (vv) {
@@ -165,26 +146,23 @@ if (vv) {
   fit();
 }
 
-// ---------- composer ----------
-let replyTo = null, coolUntil = 0, ready = false;
+let coolUntil = 0, activeRoom = null, partnerLeft = false, unsubs = [];
+
+function clearRoomListeners() {
+  unsubs.forEach(fn => { try { fn(); } catch {} });
+  unsubs = [];
+}
 
 function refreshComposer() {
   const len = input.value.length;
   $("counter").textContent = `${len}/${MAX}`;
-  $("counter").className = "mt-1 text-right text-[11px] " + (len >= MAX ? "text-red-500" : len > 260 ? "text-amber-400" : "text-slate-500");
   const wait = coolUntil - Date.now();
   sendBtn.textContent = wait > 0 ? `${Math.ceil(wait / 1000)}s` : "Send";
-  sendBtn.disabled = !ready || wait > 0 || !input.value.trim();
+  sendBtn.disabled = !activeRoom || partnerLeft || wait > 0 || !input.value.trim();
 }
 function autoGrow() {
   input.style.height = "auto";
   input.style.height = Math.min(input.scrollHeight + 2, 128) + "px";
-}
-function setReply(data) {
-  replyTo = data;
-  $("replyBar").hidden = !data;
-  $("replyText").textContent = data ? data.text : "";
-  if (data) input.focus();
 }
 input.addEventListener("input", () => { autoGrow(); refreshComposer(); });
 input.addEventListener("keydown", e => {
@@ -193,176 +171,174 @@ input.addEventListener("keydown", e => {
     $("form").requestSubmit();
   }
 });
-sendBtn.addEventListener("pointerdown", e => e.preventDefault());
-$("cancelReply").addEventListener("click", () => setReply(null));
 
-// ---------- messages ----------
-const rows = new Map();
-
-function makeRow(id, msg) {
-  const own = mine.has(id);
+function appendMessage(msg) {
+  const own = msg.sender === myId;
   const row = el("article", `mb-3 flex flex-col ${own ? "items-end" : "items-start"}`);
-
   const head = el("div", `mb-1 flex items-center gap-2 text-xs text-slate-400 ${own ? "flex-row-reverse" : ""}`);
-  const time = el("time", "text-slate-500");
-  head.append(maskIcon(), el("span", "font-semibold", NAME));
+  const time = el("time", "text-slate-500", typeof msg.ts === "number"
+    ? new Date(msg.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
+  head.append(maskIcon(), el("span", "font-semibold", "Ochena Manush"));
   if (own) head.append(el("span", "rounded bg-amber-400 px-1.5 text-[10px] font-bold text-slate-900", "You"));
   head.append(time);
 
-  const bubble = el("div", `bubble max-w-[85%] rounded-2xl px-3.5 py-2 ${own ? "rounded-tr-sm bg-[#10b981] text-slate-950" : "rounded-tl-sm bg-[#1e293b]"}`);
-  if (msg.replyTo) {
-    bubble.append(button(
-      `mb-1.5 block w-full rounded-lg border-l-4 border-red-500 px-2 py-1 text-left text-xs ${own ? "bg-emerald-200/70" : "bg-slate-900/70 text-slate-400"}`,
-      "", "Go to quoted message", () => {
-        const target = rows.get(msg.replyTo.id);
-        if (!target) return toast("Oi message ta onek purano, ar nai.");
-        target.row.scrollIntoView({ behavior: "smooth", block: "center" });
-        target.row.classList.remove("flash");
-        void target.row.offsetWidth;
-        target.row.classList.add("flash");
-      }));
-    bubble.lastChild.append(el("span", "clamp2", String(msg.replyTo.text)));
-  }
+  const bubble = el("div", `max-w-[85%] rounded-2xl px-3.5 py-2 ${own ? "rounded-tr-sm bg-[#10b981] text-slate-950" : "rounded-tl-sm bg-[#1e293b]"}`);
   bubble.append(el("p", "msg-text text-[15px] leading-relaxed", String(msg.text)));
-
-  const bar = el("div", `mt-1 flex max-w-full flex-wrap items-center gap-1 ${own ? "justify-end" : ""}`);
-  const pills = el("div", "contents");
-  const picker = el("div", `mt-1 flex gap-1 rounded-full border border-slate-700 bg-slate-800 p-1`);
-  picker.hidden = true;
-  for (const [key, emoji] of Object.entries(REACTIONS)) {
-    picker.append(button("h-9 w-9 rounded-full text-lg hover:bg-slate-700 active:scale-90", emoji, `React ${emoji}`, () => {
-      picker.hidden = true;
-      toggleReaction(id, key);
-    }));
-  }
-  const tool = "h-7 min-w-[2.25rem] rounded-full px-2 text-xs text-slate-400 hover:bg-slate-800";
-  bar.append(
-    pills,
-    button(tool, "☺＋", "Add reaction", () => {
-      const open = picker.hidden;
-      rows.forEach(r => r.picker.hidden = true);
-      picker.hidden = !open;
-      if (open) picker.scrollIntoView({ block: "nearest" });
-    }),
-    button(tool, "↩ Reply", "Reply", () => setReply({ id, text: String(msg.text).replace(/\s+/g, " ").slice(0, 80) }))
-  );
-
-  row.append(head, bubble, bar, picker);
-  return { row, pills, picker, time, data: msg };
+  row.append(head, bubble);
+  list.append(row);
+  toBottom();
 }
 
-function paint(id, msg) {
-  const r = rows.get(id);
-  r.data = msg;
-  r.time.textContent = typeof msg.ts === "number"
-    ? new Date(msg.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-  r.pills.replaceChildren();
-  for (const [key, emoji] of Object.entries(REACTIONS)) {
-    const who = msg.reactions?.[key] || {};
-    const count = Object.keys(who).length;
-    if (!count) continue;
-    const on = !!who[tokens[id]];
-    const pill = button(
-      `h-7 rounded-full border px-2 text-xs ${on ? "border-emerald-400 bg-emerald-500/20 text-emerald-300" : "border-slate-700 bg-slate-800 text-slate-300"}`,
-      `${emoji} ${count}`, `${emoji} ${count}`, () => toggleReaction(id, key));
-    pill.setAttribute("aria-pressed", on);
-    r.pills.append(pill);
-  }
+function appendNotice(text) {
+  const note = el("div", "my-3 rounded-xl border border-red-500/30 bg-red-950/40 px-3 py-2 text-center text-xs text-red-300", text);
+  list.append(note);
+  toBottom();
 }
-
-// ---------- Firebase ----------
-let toggleReaction = () => {};
 
 function start() {
   const db = getDatabase(initializeApp(firebaseConfig));
-  const messagesRef = ref(db, "messages");
-  const recent = query(messagesRef, limitToLast(LIMIT));
+  let online = false, count = 0;
 
-  toggleReaction = (id, key) => {
-    const token = tokenFor(id);
-    const on = rows.get(id)?.data.reactions?.[key]?.[token];
-    const target = ref(db, `messages/${id}/reactions/${key}/${token}`);
-    (on ? remove(target) : set(target, true)).catch(() => toast("Reaction jay nai. Abar try koren."));
-  };
-
-  const failed = () => {
-    empty.hidden = false;
-    empty.textContent = "Adda load hoy nai. Database rules check koren.";
-  };
-
-  onChildAdded(recent, snap => {
-    const msg = snap.val();
-    if (!msg || typeof msg.text !== "string") return;
-    const follow = stick;
-    const r = makeRow(snap.key, msg);
-    rows.set(snap.key, r);
-    list.append(r.row);
-    empty.hidden = true;
-    paint(snap.key, msg);
-    if (follow) toBottom();
-    else if (!mine.has(snap.key)) jump.hidden = false;
-  }, failed);
-
-  onChildChanged(recent, snap => {
-    if (!rows.has(snap.key)) return;
-    const follow = stick;
-    paint(snap.key, snap.val());
-    if (follow) toBottom();
-  });
-
-  onChildRemoved(recent, snap => {
-    const r = rows.get(snap.key);
-    if (!r) return;
-    const above = r.row.offsetTop < list.offsetTop + feed.scrollTop;
-    const height = r.row.offsetHeight + 12;
-    r.row.remove();
-    rows.delete(snap.key);
-    if (!stick && above) feed.scrollTop -= height;
-  });
-
-  onValue(recent, snap => {
-    if (!snap.exists()) empty.textContent = "Keu nai ekhono. Apnei shuru koren!";
-  }, failed, { onlyOnce: true });
-
-  let online = false, count = 0, myPresence = null;
   const showStatus = () => {
-    $("status").textContent = online ? `Live Adda · ${Math.max(count, 1)}` : "Reconnecting…";
+    $("status").textContent = online ? `Online · ${Math.max(count, 1)}` : "Reconnecting…";
     $("dot").className = `relative inline-flex h-2 w-2 rounded-full ${online ? "bg-emerald-400" : "bg-slate-500"}`;
     $("ping").hidden = !online;
+    startBtn.disabled = !online;
   };
+
   onValue(ref(db, ".info/connected"), async snap => {
     online = snap.val() === true;
     showStatus();
     if (!online) return;
-    myPresence = push(ref(db, "presence"));
+    const myPres = ref(db, `presence/${myId}`);
     try {
-      await onDisconnect(myPresence).remove();
-      await set(myPresence, true);
+      await onDisconnect(myPres).remove();
+      await set(myPres, true);
     } catch {}
   });
   onValue(ref(db, "presence"), snap => { count = snap.size; showStatus(); });
 
+  async function leaveCurrentState() {
+    clearRoomListeners();
+    await remove(ref(db, `queue/${myId}`)).catch(() => {});
+    await remove(ref(db, `users/${myId}`)).catch(() => {});
+    if (activeRoom) {
+      await set(ref(db, `rooms/${activeRoom}/closedBy`), myId).catch(() => {});
+      activeRoom = null;
+    }
+    partnerLeft = false;
+  }
+
+  function enterRoom(roomId) {
+    clearRoomListeners();
+    activeRoom = roomId;
+    partnerLeft = false;
+    list.replaceChildren();
+    lobby.hidden = true;
+    feed.hidden = false;
+    composerBar.hidden = false;
+    input.disabled = false;
+    input.value = "";
+    autoGrow();
+    refreshComposer();
+
+    const closedRef = ref(db, `rooms/${roomId}/closedBy`);
+    onDisconnect(closedRef).set(myId);
+
+    const unsubMsgs = onChildAdded(ref(db, `rooms/${roomId}/messages`), snap => {
+      const m = snap.val();
+      if (m && typeof m.text === "string") appendMessage(m);
+    });
+    const unsubClose = onValue(closedRef, snap => {
+      const who = snap.val();
+      if (who && who !== myId && !partnerLeft) {
+        partnerLeft = true;
+        input.disabled = true;
+        refreshComposer();
+        appendNotice("Ochena Manush room chere chole geche. Notun kauke khujte 'Next ↻' chapen.");
+      }
+    });
+    unsubs.push(unsubMsgs, unsubClose);
+  }
+
+  async function findMatch() {
+    await leaveCurrentState();
+    feed.hidden = true;
+    composerBar.hidden = true;
+    lobby.hidden = false;
+    startBtn.hidden = true;
+    cancelSearchBtn.hidden = false;
+    $("lobbyTitle").textContent = "Ochena Manush khuja hocche…";
+    $("lobbySub").textContent = "Keu online ashlei random private room khule jabe.";
+
+    const myUserRef = ref(db, `users/${myId}`);
+    await onDisconnect(myUserRef).remove();
+
+    // Listen in case someone else pairs with us first
+    const unsubMatch = onValue(myUserRef, async snap => {
+      const data = snap.val();
+      if (data && data.roomId) {
+        await remove(ref(db, `queue/${myId}`)).catch(() => {});
+        enterRoom(data.roomId);
+      }
+    });
+    unsubs.push(unsubMatch);
+
+    // Check waiting queue for an available stranger
+    const qSnap = await get(ref(db, "queue"));
+    let matchedPartner = null;
+    if (qSnap.exists()) {
+      qSnap.forEach(child => {
+        if (!matchedPartner && child.key !== myId) matchedPartner = child.key;
+      });
+    }
+
+    if (matchedPartner) {
+      // Atomically claim the waiting partner so 3 people never enter the same 2-person room
+      const partnerQueueRef = ref(db, `queue/${matchedPartner}`);
+      const tx = await runTransaction(partnerQueueRef, current => {
+        if (current === true) return null; // remove from queue
+        return; // abort if someone else already claimed them
+      });
+
+      if (tx.committed) {
+        const roomId = push(ref(db, "rooms")).key;
+        await set(ref(db, `rooms/${roomId}/members`), { [myId]: true, [matchedPartner]: true });
+        await set(ref(db, `users/${matchedPartner}`), { roomId });
+        await set(myUserRef, { roomId });
+        return;
+      }
+    }
+
+    // Nobody waiting (or claimed right before us) -> join the queue
+    const myQueueRef = ref(db, `queue/${myId}`);
+    await onDisconnect(myQueueRef).remove();
+    await set(myQueueRef, true);
+  }
+
+  startBtn.addEventListener("click", findMatch);
+  nextBtn.addEventListener("click", findMatch);
+
+  cancelSearchBtn.addEventListener("click", async () => {
+    await leaveCurrentState();
+    cancelSearchBtn.hidden = true;
+    startBtn.hidden = false;
+    $("lobbyTitle").textContent = "Ochena Manusher sathe adda den";
+    $("lobbySub").textContent = "System randomly ekjon online manush khuje private room banabe.";
+  });
+
   $("form").addEventListener("submit", e => {
     e.preventDefault();
     const text = input.value.trim().slice(0, MAX);
-    if (!text || Date.now() < coolUntil) return;
+    if (!text || !activeRoom || partnerLeft || Date.now() < coolUntil) return;
     if (!online) return toast("Net nai. Connect hoile abar pathan.");
 
-    const msgRef = push(messagesRef);
-    const payload = { text, ts: serverTimestamp() };
-    const quoted = replyTo;
-    if (quoted) payload.replyTo = quoted;
-
-    mine.add(msgRef.key); saveMine();
-    stick = true;
-    set(msgRef, payload).catch(() => {
-      mine.delete(msgRef.key); saveMine();
+    const msgRef = push(ref(db, `rooms/${activeRoom}/messages`));
+    set(msgRef, { text, sender: myId, ts: serverTimestamp() }).catch(() => {
       toast("Message jay nai. Abar try koren.");
-      if (!input.value) { input.value = text; setReply(quoted); autoGrow(); refreshComposer(); }
     });
 
     input.value = "";
-    setReply(null);
     autoGrow();
     coolUntil = Date.now() + COOLDOWN;
     refreshComposer();
@@ -371,16 +347,12 @@ function start() {
       if (Date.now() >= coolUntil) clearInterval(tick);
     }, 200);
   });
-
-  ready = true;
-  input.disabled = false;
-  refreshComposer();
 }
 
 try { start(); }
 catch (err) {
   console.error(err);
-  empty.textContent = "Firebase config e jhamela ache. Console check koren.";
+  $("lobbyTitle").textContent = "Firebase config error";
   $("status").textContent = "Offline";
 }
 </script>
